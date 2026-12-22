@@ -1,0 +1,4 @@
+(library
+ (name gazette)
+ (public_name gazette_pdf_fixer)
+ (libraries camlpdf yojson))

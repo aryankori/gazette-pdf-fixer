@@ -1,0 +1,5 @@
+(executable
+ (name main)
+ (public_name gazette-pdf-fixer)
+ (package gazette_pdf_fixer)
+ (libraries gazette_pdf_fixer cmdliner))

@@ -1,0 +1,12 @@
+_build/
+*.install
+.merlin
+_opam/
+
+# Output of the tool
+gazette-out/
+*.report.json
+
+# Never commit real documents: tests build their own synthetic PDF.
+*.pdf
+*.PDF

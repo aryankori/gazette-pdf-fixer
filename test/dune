@@ -1,0 +1,6 @@
+(library
+ (name gazette_tests)
+ (inline_tests)
+ (libraries gazette_pdf_fixer camlpdf yojson)
+ (preprocess
+  (pps ppx_expect)))
