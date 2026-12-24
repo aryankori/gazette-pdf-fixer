@@ -132,6 +132,27 @@ let page_of_pdf pdf number (p : Pdfpage.t) =
             Hashtbl.replace font_cache key f;
             f)
   in
+  (* A one byte font decodes each byte on its own, so remember each answer. *)
+  let decoded : (string, string option array) Hashtbl.t = Hashtbl.create 8 in
+  let decode_bytes (f : font_info) s =
+    let known =
+      match Hashtbl.find_opt decoded f.key with
+      | Some a -> a
+      | None -> let a = Array.make 256 None in Hashtbl.replace decoded f.key a; a
+    in
+    let b = Buffer.create (String.length s) in
+    String.iter
+      (fun c ->
+        let i = Char.code c in
+        match known.(i) with
+        | Some t -> Buffer.add_string b t
+        | None ->
+            let t = utf8_of_codepoints (Pdftext.codepoints_of_text f.extractor (String.make 1 c)) in
+            known.(i) <- Some t;
+            Buffer.add_string b t)
+      s;
+    Buffer.contents b
+  in
   let rec run_ops depth resources (st : state) ops =
     let stack = ref [] in
     let tm = ref ident and tlm = ref ident in
@@ -165,7 +186,9 @@ let page_of_pdf pdf number (p : Pdfpage.t) =
           let x1, _ = apply (mul endm st.ctm) (0., st.rise) in
           let scale = Float.hypot trm.c trm.d in
           let text =
-            try utf8_of_codepoints (Pdftext.codepoints_of_text f.extractor s)
+            try
+              if f.two_byte then utf8_of_codepoints (Pdftext.codepoints_of_text f.extractor s)
+              else decode_bytes f s
             with e -> warn "decode" (f.name ^ " (" ^ f.key ^ ")") (Printexc.to_string e); ""
           in
           if text <> "" then
