@@ -29,6 +29,30 @@ let truncate_utf8 n s =
     let rec back i = if i > 0 && Char.code s.[i] land 0xC0 = 0x80 then back (i - 1) else i in
     String.sub s 0 (back n)
 
+(* [List.map f l] spread over several cores. [f] must not touch shared mutable
+   state. Results keep the order of [l], and if [f] raises, the exception for
+   the earliest element is raised, as a plain map would do. *)
+let parallel_map f l =
+  let items = Array.of_list l in
+  let n = Array.length items in
+  let out = Array.make n None in
+  let next = Atomic.make 0 in
+  let rec work () =
+    let i = Atomic.fetch_and_add next 1 in
+    if i < n then begin
+      out.(i) <- Some (try Ok (f items.(i)) with e -> Error (e, Printexc.get_raw_backtrace ()));
+      work ()
+    end
+  in
+  let helpers = max 0 (min 8 (min n (Domain.recommended_domain_count ())) - 1) in
+  let domains = List.init helpers (fun _ -> Domain.spawn work) in
+  work ();
+  List.iter Domain.join domains;
+  List.init n (fun i ->
+      match Option.get out.(i) with
+      | Ok v -> v
+      | Error (e, bt) -> Printexc.raise_with_backtrace e bt)
+
 let process ?(force_legacy = []) ?(force_latin = []) path =
   let pages = Extract.pages_of_file path in
   let texts : (string, string * Buffer.t) Hashtbl.t = Hashtbl.create 16 in
@@ -78,8 +102,9 @@ let process ?(force_legacy = []) ?(force_latin = []) path =
   let is_legacy (f : Extract.font_info) =
     match Hashtbl.find_opt decisions f.key with Some d -> Legacy.is_kruti d | None -> false
   in
+  (* [is_legacy] only reads [decisions], which is complete by now *)
   let pages =
-    List.map
+    parallel_map
       (fun (p : Extract.page) ->
         { number = p.number;
           lines = Layout.lines_of_runs ~is_legacy ~rules:p.rules p.runs;
