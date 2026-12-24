@@ -88,9 +88,13 @@ let table =
     (List.sort (fun (a, _) (b, _) -> compare (String.length b) (String.length a)))
     t
 
+(* [prefix] from byte [k] on is at [s.[i + k]]. Compares in place: this runs
+   once per candidate token per byte, so it must not allocate. *)
+let rec matches_from s i prefix k =
+  k >= String.length prefix || (s.[i + k] = prefix.[k] && matches_from s i prefix (k + 1))
+
 let starts_with s i prefix =
-  let n = String.length prefix in
-  i + n <= String.length s && String.sub s i n = prefix
+  i + String.length prefix <= String.length s && matches_from s i prefix 0
 
 (* Step 1. '%' is the visarga glyph, but typists also use it as a colon:
    after a space or a digit, or before '&' (the ":-" of "निम्नलिखित हैं:-"),
