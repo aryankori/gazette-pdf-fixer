@@ -93,7 +93,19 @@ let process ?(force_legacy = []) ?(force_latin = []) path =
 
 (* ---------- writing ---------- *)
 
+(* Excel runs a cell that starts with = + - or @ as a formula, and the text
+   comes from a PDF that anyone may have written. An apostrophe in front makes
+   Excel show such a cell as text. Plain numbers and a lone sign stay as they are. *)
+let is_formula s =
+  let numeric = String.for_all (function '0' .. '9' | '.' | ',' | ' ' | '%' | '/' | '-' | '+' -> true | _ -> false) in
+  s <> ""
+  && (match s.[0] with
+     | '=' | '@' -> String.length s > 1
+     | '+' | '-' -> not (numeric s)
+     | _ -> false)
+
 let csv_field s =
+  let s = if is_formula s then "'" ^ s else s in
   if String.exists (fun c -> c = ',' || c = '"' || c = '\n' || c = '\r') s then
     "\"" ^ String.concat "\"\"" (String.split_on_char '"' s) ^ "\""
   else s

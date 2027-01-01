@@ -61,7 +61,7 @@ Law_Departments.pdf: 3 pages, 1 legacy font(s) converted, 3 table(s)
   wrote out\Law_Departments.report.json
 ```
 
-For each PDF, `fix` writes `NAME.txt`, one `NAME_pP_tT.csv` per table and `NAME.report.json` into the output folder, creating it and its parents if needed. The report lists each font's decision and any part of the PDF that could not be read. When several inputs share a file name (`jan/report.pdf`, `feb/report.pdf`), each gets its parent folder's name in front (`jan_report`, `feb_report`), then `_2`, `_3` if that is still taken; `fix` prints every renamed file and the report records the name used as `output_stem`.
+For each PDF, `fix` writes `NAME.txt`, one `NAME_pP_tT.csv` per table and `NAME.report.json` into the output folder, creating it and its parents if needed. The report lists each font's decision and any part of the PDF that could not be read. When several inputs share a file name (`jan/report.pdf`, `feb/report.pdf`), each gets its parent folder's name in front (`jan_report`, `feb_report`), then `_2`, `_3` if that is still taken; `fix` prints every renamed file and the report records the name used as `output_stem`. A table cell that a spreadsheet would run as a formula (`=...`, `@...`, or text after `+` or `-`) is written with an apostrophe in front, because the PDF may come from anyone. Plain numbers are not changed.
 
 The other commands:
 

@@ -106,7 +106,12 @@ let dict_entry pdf key dict =
   | Some (Pdf.Dictionary d) -> d
   | _ -> []
 
+(* A form can draw other forms, and itself. The depth limit alone still lets a
+   small file ask for (forms per level) ^ 8 runs, so the total is limited too. *)
+let max_forms_per_page = 5_000
+
 let page_of_pdf pdf number (p : Pdfpage.t) =
+  let forms = ref 0 in
   let runs = ref [] and rules = ref [] and images = ref 0 in
   let warnings = ref [] in
   let warn where subject message =
@@ -228,7 +233,11 @@ let page_of_pdf pdf number (p : Pdfpage.t) =
                 let xobj = Pdf.direct pdf xref in
                 match Pdf.lookup_direct pdf "/Subtype" xobj with
                 | Some (Pdf.Name "/Image") -> incr images
+                | Some (Pdf.Name "/Form") when !forms >= max_forms_per_page ->
+                    warn "form" "page"
+                      (Printf.sprintf "more than %d forms on one page; the rest were skipped" max_forms_per_page)
                 | Some (Pdf.Name "/Form") -> (
+                    incr forms;
                     let res = match Pdf.lookup_direct pdf "/Resources" xobj with Some r -> r | None -> resources in
                     let fm =
                       match Pdf.lookup_direct pdf "/Matrix" xobj with
