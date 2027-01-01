@@ -228,51 +228,54 @@ let move_short_i a =
   done;
   a
 
-(* Start of the syllable that ends just before [p]: skip vowel signs and
-   marks, then take the consonant cluster backwards. *)
-let syllable_start a p =
-  let j = ref (p - 1) in
-  while !j >= 0 && is_sign a.(!j) do decr j done;
-  if !j >= 0 && is_nukta a.(!j) then decr j;
-  if !j < 0 || not (is_consonant a.(!j)) then None
-  else begin
-    let s = ref !j in
-    let continue = ref true in
-    while !continue do
-      let k = !s - 1 in
-      if k >= 1 && is_virama a.(k) && is_consonant a.(k - 1) then s := k - 1
-      else if k >= 2 && is_virama a.(k) && is_nukta a.(k - 1) && is_consonant a.(k - 2) then
-        s := k - 2
-      else continue := false
-    done;
-    Some !s
-  end
-
 let ra = Uchar.of_int 0x0930
 let virama = Uchar.of_int 0x094D
 
-(* Step 4. *)
+(* Step 4. A reph goes in front of the consonant cluster of the syllable it
+   follows. One pass, so that a long line of rephs takes linear time: [st]
+   tracks the open syllable while reading, and [rephs] counts how many go
+   before each output position. *)
+type syllable =
+  | Closed  (** nothing here can take a reph *)
+  | Consonant of int  (** cluster from this position, ending in a consonant *)
+  | Nukta of int  (** the same, ending in a nukta *)
+  | Virama of int  (** the same, ending in a virama: open for a consonant *)
+  | Signs of int  (** the same, followed by vowel signs or marks *)
+
 let place_reph a =
-  let l = ref (Array.to_list a) in
-  let rec find_marker i = function
-    | [] -> None
-    | u :: rest -> if Uchar.equal u reph_marker then Some i else find_marker (i + 1) rest
+  let n = Array.length a in
+  (* at most two output characters for each input character *)
+  let out = Array.make (2 * n) ra and rephs = Array.make (2 * n) 0 in
+  let len = ref 0 and st = ref Closed in
+  let push u =
+    let here = !len in
+    out.(here) <- u;
+    incr len;
+    st :=
+      if is_consonant u then (match !st with Virama s -> Consonant s | _ -> Consonant here)
+      else if is_nukta u then (match !st with Consonant s -> Nukta s | _ -> Closed)
+      else if is_virama u then (match !st with Consonant s | Nukta s -> Virama s | _ -> Closed)
+      else if is_sign u then (match !st with Consonant s | Nukta s | Signs s -> Signs s | _ -> Closed)
+      else Closed
   in
-  let rec loop () =
-    match find_marker 0 !l with
-    | None -> ()
-    | Some p ->
-        let arr = Array.of_list !l in
-        let before, after =
-          (Array.sub arr 0 p, Array.sub arr (p + 1) (Array.length arr - p - 1))
-        in
-        let at = match syllable_start arr p with Some s -> s | None -> p in
-        let head = Array.sub before 0 at and syl = Array.sub before at (p - at) in
-        l := Array.to_list (Array.concat [ head; [| ra; virama |]; syl; after ]);
-        loop ()
-  in
-  loop ();
-  Array.of_list !l
+  Array.iter
+    (fun u ->
+      if not (Uchar.equal u reph_marker) then push u
+      else
+        match !st with
+        | Consonant s | Nukta s | Signs s -> rephs.(s) <- rephs.(s) + 1
+        | Closed | Virama _ ->
+            push ra;
+            push virama)
+    a;
+  let res = ref [] in
+  for i = !len - 1 downto 0 do
+    res := out.(i) :: !res;
+    for _ = 1 to rephs.(i) do
+      res := ra :: virama :: !res
+    done
+  done;
+  Array.of_list !res
 
 (* Step 5. An aa stroke split from its e or ai stroke by a reph is one sign:
    aa + e is o, aa + ai is au, and o + e is still o. *)

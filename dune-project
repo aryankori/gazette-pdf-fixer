@@ -28,4 +28,5 @@
    (>= 1.3))
   (yojson
    (>= 2.0))
-  (ppx_expect :with-test)))
+  (ppx_expect :with-test)
+  (qcheck-core :with-test)))

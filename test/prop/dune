@@ -1,0 +1,3 @@
+(test
+ (name prop)
+ (libraries gazette_pdf_fixer qcheck-core qcheck-core.runner))
